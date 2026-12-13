@@ -1,0 +1,746 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ---------- Design tokens ----------
+   Editorial palette with a single crimson accent, in two themes picked by the time in
+   Uzbekistan (src/lib/theme.ts puts `dark` or `light` on <html> before first paint):
+   - night (20:00–07:00): warm charcoal with off-white type, the default;
+   - day (07:00–20:00): warm paper with near-black type.
+   --hi is the "contrast light" (RGB channels) used for faint highlights on top of the
+   background: white at night, ink by day. */
+
+:root {
+  --bg: #131313;
+  --bg-elev: #1a1a19;
+  --bg-sunken: #0e0e0d;
+  --fg: #f0f0e9;
+  --muted: #a6a9a1;
+  --subtle: #74776f;
+  --line: rgb(240 240 233 / 0.09);
+  --line-strong: rgb(240 240 233 / 0.18);
+  --accent: #e60000;
+  --accent-ink: #ff3b30;
+  --accent-fg: #ffffff;
+  --glow: rgb(230 0 0 / 0.32);
+  --glow-cool: rgb(255 70 40 / 0.1);
+  --hi: 255 255 255;
+  --header-bg: rgb(17 17 17 / 0.9);
+  --header-solid: rgb(14 14 13 / 0.94);
+  --shadow-deep: rgb(0 0 0 / 0.9);
+  /* Ripple background (read by ripple-surface.tsx) */
+  --ripple-grid: rgb(240 240 233 / 0.055);
+  --ripple-crest: 255 236 228;
+  --ripple-crest-alpha: 170;
+  color-scheme: dark;
+}
+
+:root.light {
+  --bg: #f4f3ee;
+  --bg-elev: #ffffff;
+  --bg-sunken: #eae9e3;
+  --fg: #151514;
+  --muted: #4f524b;
+  --subtle: #6c6f67;
+  --line: rgb(21 21 20 / 0.1);
+  --line-strong: rgb(21 21 20 / 0.2);
+  --accent: #e60000;
+  --accent-ink: #c80000;
+  --accent-fg: #ffffff;
+  --glow: rgb(230 0 0 / 0.2);
+  --glow-cool: rgb(255 70 40 / 0.08);
+  --hi: 21 21 20;
+  --header-bg: rgb(250 249 245 / 0.9);
+  --header-solid: rgb(250 249 245 / 0.97);
+  --shadow-deep: rgb(40 30 25 / 0.22);
+  --ripple-grid: rgb(21 21 20 / 0.06);
+  --ripple-crest: 60 52 48;
+  --ripple-crest-alpha: 90;
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-elev: var(--bg-elev);
+  --color-sunken: var(--bg-sunken);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-fg: var(--accent-fg);
+
+  --font-sans: var(--font-inter), "Helvetica Neue", Arial, ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-inter-tight), var(--font-inter), "Helvetica Neue", Arial, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --animate-marquee: marquee 45s linear infinite;
+  --animate-rise: rise 0.9s var(--ease-out-expo) both;
+  --animate-blink: blink 1.1s steps(1) infinite;
+  /* Pulses a few times on load, then rests: an endless pulse makes a GPU-less machine
+     recomposite the whole screen every frame. */
+  --animate-ping-slow: ping-slow 2.4s cubic-bezier(0, 0, 0.2, 1) 3;
+
+  @keyframes marquee {
+    from { transform: translateX(0); }
+    to { transform: translateX(-50%); }
+  }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(18px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes blink {
+    50% { opacity: 0; }
+  }
+  @keyframes ping-slow {
+    75%, 100% { transform: scale(2.4); opacity: 0; }
+  }
+}
+
+/* ---------- Base ---------- */
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-feature-settings: "ss01", "cv11";
+  }
+
+  h1,
+  h2 {
+    font-family: var(--font-display);
+  }
+
+  ::selection {
+    background: var(--accent);
+    color: var(--accent-fg);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent-ink);
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+
+  section[id] {
+    scroll-margin-top: 7rem;
+  }
+}
+
+/* ---------- Decorative utilities ---------- */
+
+@utility bg-grid {
+  background-image:
+    linear-gradient(var(--line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size: 64px 64px;
+  background-position: center top;
+}
+
+@utility mask-fade-b {
+  mask-image: radial-gradient(ellipse 80% 70% at 50% 0%, black 30%, transparent 75%);
+}
+
+@utility mask-fade-x {
+  mask-image: linear-gradient(90deg, transparent, black 12%, black 88%, transparent);
+}
+
+/* ---------- Scroll reveal (progressive enhancement) ---------- */
+
+.js [data-reveal] {
+  opacity: 0;
+  transform: translateY(20px);
+  transition:
+    opacity 0.8s var(--ease-out-expo),
+    transform 0.8s var(--ease-out-expo);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+
+.js [data-reveal][data-revealed] {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---------- Header ---------- */
+
+/* Active section: the link turns white and gets a red underline. */
+html[data-section="work"] [data-nav="work"],
+html[data-section="experience"] [data-nav="experience"],
+html[data-section="stack"] [data-nav="stack"],
+html[data-section="about"] [data-nav="about"],
+html[data-section="contact"] [data-nav="contact"] {
+  color: var(--fg);
+}
+
+html[data-section="work"] [data-nav="work"]::after,
+html[data-section="experience"] [data-nav="experience"]::after,
+html[data-section="stack"] [data-nav="stack"]::after,
+html[data-section="about"] [data-nav="about"]::after,
+html[data-section="contact"] [data-nav="contact"]::after {
+  scale: 1 1;
+}
+
+/* A thin red light along the bottom edge of the header. */
+.header-bar::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: -1px;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent 5%, rgb(230 0 0 / 0.7) 35%, rgb(255 255 255 / 0.55) 50%, rgb(230 0 0 / 0.7) 65%, transparent 95%);
+  box-shadow: 0 0 18px 1px rgb(230 0 0 / 0.35);
+}
+
+/* The header becomes more solid once the page scrolls (a paint-only change, cheap to draw). */
+@supports (animation-timeline: scroll()) {
+  .header-bar {
+    animation: header-solid linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 240px;
+  }
+
+  @keyframes header-solid {
+    to {
+      background-color: var(--header-solid);
+      box-shadow: 0 18px 50px -20px var(--shadow-deep);
+    }
+  }
+}
+
+/* ---------- Side rails (side-rails.tsx) ----------
+   Fill the empty margins either side of the 80rem content column on wide screens. Each
+   rail sits in the middle of its margin and runs from under the header to the bottom
+   edge. Hidden where the margins are too narrow or the window too short. */
+
+.side-rail {
+  display: none;
+}
+
+@media (min-width: 1536px) and (min-height: 700px) {
+  .side-rail {
+    position: fixed;
+    top: 88px;
+    bottom: 0;
+    z-index: 40;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 40px;
+    pointer-events: none;
+  }
+  .side-rail > * {
+    pointer-events: auto;
+  }
+  /* Middle of the margin, counting the container's own 2rem side padding. */
+  .side-rail-left {
+    left: calc((100vw - 80rem) / 4 + 0.5rem);
+    translate: -50% 0;
+  }
+  .side-rail-right {
+    right: calc((100vw - 80rem) / 4 + 0.5rem);
+    translate: 50% 0;
+  }
+}
+
+.rail-vertical {
+  writing-mode: vertical-rl;
+}
+
+/* Section index: number, then a tick; the current section's turns red and longer. */
+.rail-link {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 1.9rem;
+  font: 500 11.5px/1 var(--font-mono);
+  letter-spacing: 0.06em;
+  color: var(--subtle);
+  transition: color 0.3s ease;
+}
+.rail-tick {
+  position: absolute;
+  top: 50%;
+  left: calc(100% - 2px);
+  width: 8px;
+  height: 1px;
+  background: var(--line-strong);
+  transition: width 0.4s var(--ease-out-expo), background-color 0.3s ease;
+}
+.rail-label {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 30px);
+  translate: -6px -50%;
+  padding: 4px 8px;
+  border-radius: 3px;
+  background: var(--accent);
+  color: var(--accent-fg);
+  font: 600 10.5px/1.2 var(--font-sans);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease, translate 0.3s var(--ease-out-expo);
+}
+.rail-link:hover {
+  color: var(--fg);
+}
+.rail-link:hover .rail-tick {
+  width: 22px;
+  background: var(--fg);
+}
+.rail-link:hover .rail-label {
+  opacity: 1;
+  translate: 0 -50%;
+}
+
+html[data-section="work"] [data-rail="work"],
+html[data-section="experience"] [data-rail="experience"],
+html[data-section="stack"] [data-rail="stack"],
+html[data-section="about"] [data-rail="about"],
+html[data-section="contact"] [data-rail="contact"] {
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+html[data-section="work"] [data-rail="work"] .rail-tick,
+html[data-section="experience"] [data-rail="experience"] .rail-tick,
+html[data-section="stack"] [data-rail="stack"] .rail-tick,
+html[data-section="about"] [data-rail="about"] .rail-tick,
+html[data-section="contact"] [data-rail="contact"] .rail-tick {
+  width: 22px;
+  background: var(--accent);
+}
+/* With room to spare, the current section's name shows too (no hover needed). */
+@media (min-width: 1760px) {
+  html[data-section="work"] [data-rail="work"] .rail-label,
+  html[data-section="experience"] [data-rail="experience"] .rail-label,
+  html[data-section="stack"] [data-rail="stack"] .rail-label,
+  html[data-section="about"] [data-rail="about"] .rail-label,
+  html[data-section="contact"] [data-rail="contact"] .rail-label {
+    opacity: 1;
+    translate: 0 -50%;
+    background: transparent;
+    color: var(--accent-ink);
+  }
+}
+
+/* Lines that run down to the bottom edge; the left one fills red as the page scrolls. */
+.rail-line,
+.rail-progress {
+  position: relative;
+  display: block;
+  width: 1px;
+  height: clamp(4rem, 16vh, 10rem);
+  background: var(--line-strong);
+}
+.rail-progress::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--accent);
+  transform-origin: 50% 0;
+  scale: 1 0;
+}
+@supports (animation-timeline: scroll()) {
+  .rail-progress::after {
+    animation: progress-y linear both;
+    animation-timeline: scroll(root);
+  }
+  @keyframes progress-y {
+    to { scale: 1 1; }
+  }
+}
+
+/* =====================================================================
+   Effects
+   ===================================================================== */
+
+/* Performance note: this machine class (no graphics card, Remote Desktop) draws everything
+   on the CPU. Effects here are kept static or limited to small areas; avoid adding
+   animated blur filters, backdrop-filter, mix-blend-mode or full-screen animated layers. */
+
+/* Red-and-white gradient edge around a frame. Put it on a wrapper with 1px padding.
+   Static on purpose: an animated border repaints the whole frame every frame, which is
+   very slow without a graphics card. */
+.fx-border {
+  background: linear-gradient(135deg, var(--accent), rgb(var(--hi) / 0.4) 22%, var(--line-strong) 45%, var(--line-strong) 70%, rgb(230 0 0 / 0.8));
+}
+
+/* Faint warm light in the page background. */
+body {
+  background-image:
+    radial-gradient(60rem 40rem at 85% 0%, rgb(230 0 0 / 0.07), transparent 70%),
+    radial-gradient(50rem 40rem at 0% 40%, rgb(var(--hi) / 0.025), transparent 70%),
+    radial-gradient(60rem 40rem at 100% 80%, rgb(230 0 0 / 0.04), transparent 70%);
+}
+
+/* Spotlight: a glow and a lit border that follow the pointer inside a card.
+   --mx/--my are set by the cursor component. */
+[data-spotlight] {
+  position: relative;
+  isolation: isolate;
+}
+
+[data-spotlight]::before,
+[data-spotlight]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+
+[data-spotlight]::before {
+  z-index: -1;
+  background: radial-gradient(28rem circle at var(--mx, 50%) var(--my, 50%), rgb(230 0 0 / 0.1), rgb(var(--hi) / 0.02) 35%, transparent 60%);
+}
+
+[data-spotlight]::after {
+  z-index: 2;
+  padding: 1px;
+  background: radial-gradient(18rem circle at var(--mx, 50%) var(--my, 50%), rgb(255 59 48 / 0.85), rgb(var(--hi) / 0.25) 40%, transparent 70%);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+
+[data-spotlight]:hover::before,
+[data-spotlight]:hover::after {
+  opacity: 1;
+}
+
+/* Reading progress bar driven by scroll position (CSS only, where supported). */
+.scroll-progress {
+  display: none;
+}
+
+@supports (animation-timeline: scroll()) {
+  .scroll-progress {
+    display: block;
+    position: fixed;
+    inset-inline: 0;
+    top: 0;
+    z-index: 60;
+    height: 2px;
+    transform-origin: 0 50%;
+    background: linear-gradient(90deg, var(--accent), #ff6a3d);
+    box-shadow: 0 0 12px var(--glow);
+    animation: progress linear both;
+    animation-timeline: scroll(root);
+  }
+
+  @keyframes progress {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+  }
+}
+
+/* Water surface behind the page (see ripple-surface.tsx). */
+.ripple-surface {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* ---------- Hero photos and scan ----------
+   Three photos (src/components/hero-slides.tsx). Each change is a scan: the next photo is
+   revealed behind a soft-edged mask that moves top-to-bottom (or bottom-to-top when
+   going back), a bright beam rides that edge, and the new photo settles in with a slight
+   zoom. While scanning (hovering, or just after a change) faint scan lines appear, a
+   readout says "Scanning…" and brackets lock onto both faces as the beam passes them.
+   Only opacity, transforms and the mask move, and only during a change or a hover, so
+   it stays cheap without a graphics card. Keep the 1.2s here in step with TRANSITION_MS. */
+
+.hero-slide {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+}
+.hero-slide.is-shown {
+  z-index: 0;
+  visibility: visible;
+}
+.hero-slide.is-incoming {
+  z-index: 1;
+  visibility: visible;
+  /* A mask image 220% tall: opaque for the first 45.5%, a soft 9% edge, then clear.
+     Sliding it from 100% to 0% reveals the photo from the top down with a feathered edge. */
+  mask-image: linear-gradient(to bottom, #000 0 45.5%, transparent 54.5%);
+  mask-size: 100% 220%;
+  mask-repeat: no-repeat;
+  animation: slide-reveal-down 1.2s cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+.hero-slide.is-incoming.dir-up {
+  mask-image: linear-gradient(to top, #000 0 45.5%, transparent 54.5%);
+  animation-name: slide-reveal-up;
+}
+@keyframes slide-reveal-down {
+  from { mask-position: 0 100%; }
+  to { mask-position: 0 0; }
+}
+@keyframes slide-reveal-up {
+  from { mask-position: 0 0; }
+  to { mask-position: 0 100%; }
+}
+
+/* The incoming photo settles from a slight zoom; the outgoing one drifts the other way. */
+.hero-slide.is-incoming img {
+  animation: slide-settle 1.6s var(--ease-out-expo) both;
+}
+.hero-slide.is-leaving img {
+  animation: slide-drift 1.2s cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+@keyframes slide-settle {
+  from { scale: 1.06; }
+  to { scale: 1; }
+}
+@keyframes slide-drift {
+  from { scale: 1; }
+  to { scale: 1.03; }
+}
+
+/* Beam riding the reveal edge. The bar is 24% of the photo's height with its bright line
+   in the middle; -91.7% → 408.3% of its own height moves that line from 10% above the
+   photo to 10% below it, matching the edge of the mask above. */
+.slide-beam {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  z-index: 2;
+  height: 24%;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    rgb(230 0 0 / 0.1) 28%,
+    rgb(255 59 48 / 0.36) 46%,
+    rgb(255 244 240 / 0.95) 49% 51%,
+    rgb(255 59 48 / 0.36) 54%,
+    rgb(230 0 0 / 0.1) 72%,
+    transparent
+  );
+  animation: beam-down 1.2s cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+.slide-beam.dir-up {
+  animation-name: beam-up;
+}
+@keyframes beam-down {
+  from { translate: 0 -91.7%; }
+  to { translate: 0 408.3%; }
+}
+@keyframes beam-up {
+  from { translate: 0 408.3%; }
+  to { translate: 0 -91.7%; }
+}
+
+/* Scan overlay: hidden unless the stage is scanning. */
+.scan-fx {
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+.is-scanning .scan-fx {
+  opacity: 1;
+}
+
+.scan-lines {
+  background:
+    repeating-linear-gradient(to bottom, rgb(255 255 255 / 0.07) 0 1px, transparent 1px 4px),
+    linear-gradient(to bottom, rgb(230 0 0 / 0.1), transparent 35%, transparent 65%, rgb(230 0 0 / 0.1));
+}
+
+/* Face brackets lock on (re-mounted for every change, so the animation replays). */
+.scan-target {
+  opacity: 0;
+  background: rgb(230 0 0 / 0.07);
+}
+.is-scanning .scan-target {
+  animation: target-lock 0.55s var(--ease-out-expo) var(--d, 0ms) both;
+}
+@keyframes target-lock {
+  from { opacity: 0; scale: 1.3; }
+  to { opacity: 1; scale: 1; }
+}
+
+.scan-corner {
+  position: absolute;
+  width: 22%;
+  max-width: 22px;
+  aspect-ratio: 1;
+  border: 0 solid #fff;
+}
+.scan-corner.tl { top: 0; left: 0; border-top-width: 2px; border-left-width: 2px; }
+.scan-corner.tr { top: 0; right: 0; border-top-width: 2px; border-right-width: 2px; }
+.scan-corner.bl { bottom: 0; left: 0; border-bottom-width: 2px; border-left-width: 2px; }
+.scan-corner.br { right: 0; bottom: 0; border-right-width: 2px; border-bottom-width: 2px; border-color: var(--accent); }
+
+/* Readout: "Scanning…" with a filling bar, then "2 faces locked". */
+.scan-status > span {
+  grid-area: 1 / 1;
+}
+.scan-status-b {
+  opacity: 0;
+}
+.is-scanning .scan-status-a {
+  animation: scan-hide 1.25s steps(1, end) both;
+}
+.is-scanning .scan-status-b {
+  animation: scan-show 1.25s steps(1, end) both;
+}
+@keyframes scan-hide {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+@keyframes scan-show {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.scan-progress > span {
+  scale: 0 1;
+  transform-origin: left;
+}
+.is-scanning .scan-progress > span {
+  animation: scan-fill 1.25s cubic-bezier(0.3, 0, 0.2, 1) both;
+}
+@keyframes scan-fill {
+  from { scale: 0 1; }
+  to { scale: 1 1; }
+}
+
+/* ---------- Arrow cursor ----------
+   A crimson dart-shaped arrow drawn by the operating system (CSS `cursor` with an SVG
+   image), so it costs nothing to render, never lags and its tip is the exact click
+   point. Over links, buttons and other clickable things it switches to a white-hot
+   version, and a soft light radiates around it (.cursor-glow, positioned by
+   cursor-effects.tsx only while over something clickable). Mouse only: touch screens are
+   unaffected. Images are generated SVGs; the tip (hotspot) is at 4,3. */
+
+:root {
+  --cursor-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23ff6a5c'/%3E%3Cstop offset='.55' stop-color='%23e60000'/%3E%3Cstop offset='1' stop-color='%239e0000'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M4 3 L27 12 L16.5 15.8 L12.6 26.5 Z' fill='none' stroke='%23000' stroke-opacity='.5' stroke-width='3.6' stroke-linejoin='round'/%3E%3Cpath d='M4 3 L27 12 L16.5 15.8 L12.6 26.5 Z' fill='url(%23g)' stroke='%23fff' stroke-width='1.4' stroke-linejoin='round'/%3E%3Cpath d='M4.6 3.6 L16.5 15.8' stroke='%23fff' stroke-opacity='.6' stroke-width='1' stroke-linecap='round'/%3E%3C/svg%3E");
+  --cursor-hot: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cdefs%3E%3CradialGradient id='h' cx='.5' cy='.5' r='.5'%3E%3Cstop offset='0' stop-color='%23ff3b30' stop-opacity='.7'/%3E%3Cstop offset='1' stop-color='%23ff3b30' stop-opacity='0'/%3E%3C/radialGradient%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23fff'/%3E%3Cstop offset='1' stop-color='%23ffd2cc'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='14' cy='14' r='14' fill='url(%23h)'/%3E%3Cpath d='M4 3 L27 12 L16.5 15.8 L12.6 26.5 Z' fill='none' stroke='%23000' stroke-opacity='.45' stroke-width='3.6' stroke-linejoin='round'/%3E%3Cpath d='M4 3 L27 12 L16.5 15.8 L12.6 26.5 Z' fill='url(%23g)' stroke='%23ff3b30' stroke-width='1.6' stroke-linejoin='round'/%3E%3Cpath d='M4.6 3.6 L16.5 15.8' stroke='%23ff3b30' stroke-opacity='.55' stroke-width='1' stroke-linecap='round'/%3E%3C/svg%3E");
+  --cursor-press: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg transform='translate(4 3) scale(.86) translate(-4 -3)'%3E%3Cpath d='M4 3 L27 12 L16.5 15.8 L12.6 26.5 Z' fill='none' stroke='%23000' stroke-opacity='.5' stroke-width='3.6' stroke-linejoin='round'/%3E%3Cpath d='M4 3 L27 12 L16.5 15.8 L12.6 26.5 Z' fill='%23ff3b30' stroke='%23fff' stroke-width='1.6' stroke-linejoin='round'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+@media (pointer: fine) {
+  html {
+    cursor: var(--cursor-arrow) 4 3, auto;
+  }
+
+  :where(a[href], button, [role="button"], [role="tab"], summary, label[for], select, [data-cursor],
+    input:is([type="checkbox"], [type="radio"], [type="submit"], [type="button"], [type="range"])) {
+    cursor: var(--cursor-hot) 4 3, pointer;
+  }
+
+  :where(a[href], button, [role="button"], [role="tab"], summary, [data-cursor]):active {
+    cursor: var(--cursor-press) 4 3, pointer;
+  }
+
+  :where(input:not([type="checkbox"], [type="radio"], [type="submit"], [type="button"], [type="range"]), textarea, [contenteditable="true"]) {
+    cursor: text;
+  }
+
+  :where(:disabled, [aria-disabled="true"]) {
+    cursor: not-allowed;
+  }
+}
+
+/* Light around the cursor over clickable things. Hidden (and not animating) otherwise. */
+.cursor-glow {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 9999;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+html.cursor-hot .cursor-glow {
+  opacity: 1;
+}
+
+.cursor-glow-core {
+  position: absolute;
+  top: -70px;
+  left: -70px;
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    rgb(255 120 100 / 0.42),
+    rgb(255 59 48 / 0.2) 40%,
+    rgb(230 0 0 / 0.06) 70%,
+    transparent
+  );
+  scale: 0.5;
+  transition: scale 0.4s var(--ease-out-expo);
+}
+html.cursor-hot .cursor-glow-core {
+  scale: 1;
+}
+html.cursor-down .cursor-glow-core {
+  scale: 0.8;
+}
+
+/* Two rings that keep radiating outward while hovering. */
+.cursor-glow-ring {
+  position: absolute;
+  top: -20px;
+  left: -20px;
+  width: 40px;
+  height: 40px;
+  border: 1.5px solid rgb(255 110 95 / 0.75);
+  border-radius: 50%;
+  opacity: 0;
+}
+html.cursor-hot .cursor-glow-ring {
+  animation: cursor-radiate 1.8s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+}
+html.cursor-hot .cursor-glow-ring.r2 {
+  animation-delay: 0.9s;
+}
+@keyframes cursor-radiate {
+  from { scale: 0.45; opacity: 0.9; }
+  to { scale: 2.3; opacity: 0; }
+}
+
+/* Small label (data-cursor="View" etc.) beside the arrow. */
+.cursor-glow-tag {
+  position: absolute;
+  top: 16px;
+  left: 14px;
+  padding: 3px 7px;
+  border-radius: 3px;
+  background: var(--accent);
+  color: #fff;
+  font: 700 10px/1.2 var(--font-sans);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 0;
+  translate: -4px 0;
+  transition: opacity 0.2s ease, translate 0.25s var(--ease-out-expo);
+}
+html.cursor-label .cursor-glow-tag {
+  opacity: 1;
+  translate: 0 0;
+}
